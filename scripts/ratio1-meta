@@ -1,0 +1,294 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+PUBLIC_COMPONENTS=(
+  "ratio1_sdk|https://github.com/Ratio1/ratio1_sdk.git|components/ratio1_sdk"
+  "edge_node|https://github.com/Ratio1/edge_node.git|components/edge_node"
+  "naeural_core|https://github.com/Ratio1/naeural_core.git|components/naeural_core"
+  "ratio1-explorer|https://github.com/Ratio1/ratio1-explorer.git|components/ratio1-explorer"
+  "edge-sdk-ts|https://github.com/Ratio1/edge-sdk-ts.git|components/edge-sdk-ts"
+  "services-monitor|https://github.com/Ratio1/services-monitor.git|components/services-monitor"
+)
+
+PRIVATE_COMPONENTS=(
+  "deeploy-dapp|git@github.com:Ratio1/deeploy-dapp.git|private-components/deeploy-dapp"
+  "RedMesh-Navigator|git@github.com:Ratio1/RedMesh-Navigator.git|private-components/RedMesh-Navigator"
+)
+
+DRY_RUN=0
+
+usage() {
+  cat <<'USAGE'
+Usage: scripts/ratio1-meta [--dry-run] <command> [scope]
+
+Commands:
+  doctor              Check local prerequisites and repo shape.
+  init-public         Initialize tracked public submodules only.
+  init-private        Clone optional private repos into ignored private-components/.
+  init-all            Run init-public, then init-private.
+  status              Show meta-repo, public submodule, and optional private repo status.
+  sync-urls           Synchronize configured public submodule URLs only.
+  update-to-recorded  Checkout tracked public submodules to the commits recorded by this meta-repo.
+  rights [scope]      Check read access conservatively. Scope: public, private, all. Default: public.
+  help                Show this help.
+
+Notes:
+  - Private components are not tracked submodules in this public template scaffold.
+  - Read checks do not prove push rights.
+  - GitHub CLI viewerPermission, when available, describes the gh API identity,
+    not necessarily the identity used by git over SSH or HTTPS.
+USAGE
+}
+
+die() {
+  printf 'error: %s\n' "$*" >&2
+  exit 1
+}
+
+log() {
+  printf '%s\n' "$*"
+}
+
+run() {
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    printf '+'
+    printf ' %q' "$@"
+    printf '\n'
+  else
+    "$@"
+  fi
+}
+
+repo_root() {
+  git rev-parse --show-toplevel 2>/dev/null || return 1
+}
+
+require_repo_root() {
+  local root
+  root="$(repo_root)" || die "run this command from inside the Ratio1 meta-repo"
+  cd "$root"
+}
+
+component_paths() {
+  local group="$1"
+  local entry name url path
+  case "$group" in
+    public)
+      for entry in "${PUBLIC_COMPONENTS[@]}"; do
+        IFS='|' read -r name url path <<<"$entry"
+        printf '%s\n' "$path"
+      done
+      ;;
+    private)
+      for entry in "${PRIVATE_COMPONENTS[@]}"; do
+        IFS='|' read -r name url path <<<"$entry"
+        printf '%s\n' "$path"
+      done
+      ;;
+    *)
+      die "unknown component group: $group"
+      ;;
+  esac
+}
+
+public_path_args() {
+  local paths=()
+  local path
+  while IFS= read -r path; do
+    paths+=("$path")
+  done < <(component_paths public)
+  printf '%s\0' "${paths[@]}"
+}
+
+cmd_doctor() {
+  require_repo_root
+
+  command -v git >/dev/null 2>&1 || die "git is required"
+  log "git: $(git --version)"
+  log "repo: $(pwd -P)"
+
+  if [[ -f .gitmodules ]]; then
+    log ".gitmodules: present"
+    git config -f .gitmodules --get-regexp '^submodule\..*\.path$' || true
+  else
+    log ".gitmodules: missing"
+  fi
+
+  if command -v gh >/dev/null 2>&1; then
+    log "gh: $(gh --version | head -n 1)"
+  else
+    log "gh: not installed; rights checks will use git read probes only"
+  fi
+}
+
+cmd_init_public() {
+  require_repo_root
+  local paths=()
+  local path
+  while IFS= read -r -d '' path; do
+    paths+=("$path")
+  done < <(public_path_args)
+
+  run git submodule update --init --recursive -- "${paths[@]}"
+}
+
+cmd_init_private() {
+  require_repo_root
+
+  run mkdir -p private-components
+
+  local entry name url path
+  for entry in "${PRIVATE_COMPONENTS[@]}"; do
+    IFS='|' read -r name url path <<<"$entry"
+    if [[ -d "$path/.git" ]]; then
+      log "$path already exists; leaving it untouched"
+      continue
+    fi
+    run git clone "$url" "$path"
+  done
+}
+
+cmd_init_all() {
+  cmd_init_public
+  cmd_init_private
+}
+
+cmd_status() {
+  require_repo_root
+
+  log "== meta-repo =="
+  git status --short --branch
+
+  if [[ -f .gitmodules ]]; then
+    log
+    log "== public submodules =="
+    git submodule status --recursive -- $(component_paths public) || true
+  fi
+
+  log
+  log "== optional private components =="
+  local entry name url path
+  for entry in "${PRIVATE_COMPONENTS[@]}"; do
+    IFS='|' read -r name url path <<<"$entry"
+    if [[ -d "$path/.git" ]]; then
+      log "-- $path"
+      git -C "$path" status --short --branch
+    else
+      log "-- $path: not initialized"
+    fi
+  done
+}
+
+cmd_sync_urls() {
+  require_repo_root
+  local paths=()
+  local path
+  while IFS= read -r -d '' path; do
+    paths+=("$path")
+  done < <(public_path_args)
+
+  run git submodule sync --recursive -- "${paths[@]}"
+}
+
+cmd_update_to_recorded() {
+  cmd_init_public
+}
+
+gh_viewer_permission() {
+  local repo="$1"
+  command -v gh >/dev/null 2>&1 || return 1
+  gh repo view "$repo" --json viewerPermission --jq '.viewerPermission' 2>/dev/null || return 1
+}
+
+check_read_access() {
+  local name="$1"
+  local url="$2"
+  local repo_slug="$3"
+
+  log "$name: read access check"
+  log "$name: push access is not proven by this command"
+
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    run git ls-remote --exit-code "$url" HEAD
+  elif GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new}" git ls-remote --exit-code "$url" HEAD >/dev/null 2>&1; then
+    log "$name: read access OK via git transport"
+  else
+    log "$name: read access unavailable or credentials missing via git transport"
+  fi
+
+  local permission
+  if permission="$(gh_viewer_permission "$repo_slug")"; then
+    log "$name: gh API viewerPermission=$permission (API identity only)"
+  elif command -v gh >/dev/null 2>&1; then
+    log "$name: gh API viewerPermission unavailable"
+  fi
+}
+
+cmd_rights() {
+  require_repo_root
+
+  local scope="${1:-public}"
+  local groups=()
+  case "$scope" in
+    public) groups=(public) ;;
+    private) groups=(private) ;;
+    all) groups=(public private) ;;
+    *) die "unknown rights scope '$scope'; use public, private, or all" ;;
+  esac
+
+  local group entry name url path repo_slug
+  for group in "${groups[@]}"; do
+    case "$group" in
+      public)
+        for entry in "${PUBLIC_COMPONENTS[@]}"; do
+          IFS='|' read -r name url path <<<"$entry"
+          repo_slug="Ratio1/$name"
+          check_read_access "$name" "$url" "$repo_slug"
+        done
+        ;;
+      private)
+        for entry in "${PRIVATE_COMPONENTS[@]}"; do
+          IFS='|' read -r name url path <<<"$entry"
+          repo_slug="Ratio1/$name"
+          check_read_access "$name" "$url" "$repo_slug"
+        done
+        ;;
+    esac
+  done
+}
+
+main() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --dry-run)
+        DRY_RUN=1
+        shift
+        ;;
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      *)
+        break
+        ;;
+    esac
+  done
+
+  local command="${1:-help}"
+  [[ $# -gt 0 ]] && shift || true
+
+  case "$command" in
+    doctor) cmd_doctor "$@" ;;
+    init-public) cmd_init_public "$@" ;;
+    init-private) cmd_init_private "$@" ;;
+    init-all) cmd_init_all "$@" ;;
+    status) cmd_status "$@" ;;
+    sync-urls) cmd_sync_urls "$@" ;;
+    update-to-recorded) cmd_update_to_recorded "$@" ;;
+    rights) cmd_rights "$@" ;;
+    help) usage ;;
+    *) usage >&2; die "unknown command: $command" ;;
+  esac
+}
+
+main "$@"

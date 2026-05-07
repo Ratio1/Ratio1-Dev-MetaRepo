@@ -216,3 +216,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Ratio1 local-only workspace files
+private-components/
+*.local
+
+
+LOCAL_PROMPT.md
