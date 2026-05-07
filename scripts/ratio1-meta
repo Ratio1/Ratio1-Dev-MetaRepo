@@ -2,12 +2,12 @@
 set -euo pipefail
 
 PUBLIC_COMPONENTS=(
-  "ratio1_sdk|https://github.com/Ratio1/ratio1_sdk.git|components/ratio1_sdk"
-  "edge_node|https://github.com/Ratio1/edge_node.git|components/edge_node"
-  "naeural_core|https://github.com/Ratio1/naeural_core.git|components/naeural_core"
-  "ratio1-explorer|https://github.com/Ratio1/ratio1-explorer.git|components/ratio1-explorer"
-  "edge-sdk-ts|https://github.com/Ratio1/edge-sdk-ts.git|components/edge-sdk-ts"
-  "services-monitor|https://github.com/Ratio1/services-monitor.git|components/services-monitor"
+  "ratio1_sdk|https://github.com/Ratio1/ratio1_sdk.git|core-components/ratio1_sdk"
+  "edge_node|https://github.com/Ratio1/edge_node.git|core-components/edge_node"
+  "naeural_core|https://github.com/Ratio1/naeural_core.git|core-components/naeural_core"
+  "edge-sdk-ts|https://github.com/Ratio1/edge-sdk-ts.git|core-components/edge-sdk-ts"
+  "ratio1-explorer|https://github.com/Ratio1/ratio1-explorer.git|applications/ratio1-explorer"
+  "services-monitor|https://github.com/Ratio1/services-monitor.git|applications/services-monitor"
 )
 
 PRIVATE_COMPONENTS=(

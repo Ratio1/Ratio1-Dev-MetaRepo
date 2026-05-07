@@ -16,4 +16,4 @@
 
 ## Submodule Pointer Updates
 
-If this PR changes a `components/*` gitlink, list the component PR or pushed commit that justifies the pointer bump.
+If this PR changes a `core-components/*` or `applications/*` gitlink, list the component PR or pushed commit that justifies the pointer bump.

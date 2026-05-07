@@ -1,24 +1,24 @@
-[submodule "components/ratio1_sdk"]
-	path = components/ratio1_sdk
+[submodule "core-components/ratio1_sdk"]
+	path = core-components/ratio1_sdk
 	url = https://github.com/Ratio1/ratio1_sdk.git
 	branch = main
-[submodule "components/edge_node"]
-	path = components/edge_node
+[submodule "core-components/edge_node"]
+	path = core-components/edge_node
 	url = https://github.com/Ratio1/edge_node.git
 	branch = develop
-[submodule "components/naeural_core"]
-	path = components/naeural_core
+[submodule "core-components/naeural_core"]
+	path = core-components/naeural_core
 	url = https://github.com/Ratio1/naeural_core.git
 	branch = main
-[submodule "components/ratio1-explorer"]
-	path = components/ratio1-explorer
+[submodule "applications/ratio1-explorer"]
+	path = applications/ratio1-explorer
 	url = https://github.com/Ratio1/ratio1-explorer.git
 	branch = main
-[submodule "components/edge-sdk-ts"]
-	path = components/edge-sdk-ts
+[submodule "core-components/edge-sdk-ts"]
+	path = core-components/edge-sdk-ts
 	url = https://github.com/Ratio1/edge-sdk-ts.git
 	branch = main
-[submodule "components/services-monitor"]
-	path = components/services-monitor
+[submodule "applications/services-monitor"]
+	path = applications/services-monitor
 	url = https://github.com/Ratio1/services-monitor.git
 	branch = main

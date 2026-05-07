@@ -10,16 +10,16 @@ It is meant for:
 
 ## Repository Shape
 
-Public components are tracked as Git submodules under `components/`.
+Public core components are tracked as Git submodules under `core-components/`. Public applications are tracked as Git submodules under `applications/`.
 
 | Path | Repository | Visibility | Branch hint |
 | --- | --- | --- | --- |
-| `components/ratio1_sdk` | `https://github.com/Ratio1/ratio1_sdk.git` | Public | `main` |
-| `components/edge_node` | `https://github.com/Ratio1/edge_node.git` | Public | `develop` |
-| `components/naeural_core` | `https://github.com/Ratio1/naeural_core.git` | Public | `main` |
-| `components/ratio1-explorer` | `https://github.com/Ratio1/ratio1-explorer.git` | Public | `main` |
-| `components/edge-sdk-ts` | `https://github.com/Ratio1/edge-sdk-ts.git` | Public | `main` |
-| `components/services-monitor` | `https://github.com/Ratio1/services-monitor.git` | Public | `main` |
+| `core-components/ratio1_sdk` | `https://github.com/Ratio1/ratio1_sdk.git` | Public core | `main` |
+| `core-components/edge_node` | `https://github.com/Ratio1/edge_node.git` | Public core | `develop` |
+| `core-components/naeural_core` | `https://github.com/Ratio1/naeural_core.git` | Public core | `main` |
+| `core-components/edge-sdk-ts` | `https://github.com/Ratio1/edge-sdk-ts.git` | Public core | `main` |
+| `applications/ratio1-explorer` | `https://github.com/Ratio1/ratio1-explorer.git` | Public application | `main` |
+| `applications/services-monitor` | `https://github.com/Ratio1/services-monitor.git` | Public application | `main` |
 
 Private Ratio1 components are not tracked in `.gitmodules`. Internal developers can clone them into ignored `private-components/` with the helper script.
 
@@ -68,7 +68,7 @@ Common commands:
 After `git submodule update --init --recursive`, a submodule is usually checked out at a detached commit. Create a branch inside the component before committing:
 
 ```bash
-cd components/ratio1_sdk
+cd core-components/ratio1_sdk
 git switch -c my-change
 # edit, test, commit
 git push -u origin my-change
@@ -79,7 +79,7 @@ Then update the meta-repo pointer from the root:
 ```bash
 cd ../..
 git status --short
-git add components/ratio1_sdk
+git add core-components/ratio1_sdk
 git commit -m "chore: bump ratio1_sdk"
 ```
 
@@ -90,7 +90,7 @@ Push component commits before committing the updated gitlink in this meta-repo. 
 Public submodules use HTTPS clone URLs so external users can read them without SSH setup. Developers with write access can configure push URLs inside a component:
 
 ```bash
-cd components/ratio1_sdk
+cd core-components/ratio1_sdk
 git remote set-url --push origin git@github.com:Ratio1/ratio1_sdk.git
 ```
 
@@ -119,7 +119,7 @@ ssh -T git@github.com
 
 Agents should read `AGENTS.md` before making changes. The key rules are:
 
-- treat `components/*` as submodules;
+- treat `core-components/*` and `applications/*` as submodules;
 - keep private components out of public `.gitmodules`;
 - never infer push rights from read checks;
 - preserve user changes in the root repo and inside initialized components.
@@ -141,7 +141,7 @@ Return public submodules to the recorded commits:
 Inspect the recorded gitlinks:
 
 ```bash
-git ls-files -s components
+git ls-files -s core-components applications
 ```
 
 Valid submodule entries use mode `160000`.
